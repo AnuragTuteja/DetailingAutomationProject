@@ -1,0 +1,27 @@
+name: Hourly Cron
+
+on:
+  schedule:
+    - cron: '0 * * * *'   # every hour, on the hour (UTC)
+  workflow_dispatch:      # allow manual trigger for testing
+
+jobs:
+  cron:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call DetailDesk hourly cron
+        run: |
+          echo "Calling cron at ${{ secrets.CRON_BACKEND_URL }}/api/cron/hourly"
+          response=$(curl -s -w "\n%{http_code}" -X POST "${{ secrets.CRON_BACKEND_URL }}/api/cron/hourly" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -H "Content-Type: application/json")
+          http_code=$(echo "$response" | tail -n1)
+          body=$(echo "$response" | sed '$d')
+          echo "HTTP status: $http_code"
+          echo "Response: $body"
+          if [ "$http_code" != "200" ]; then
+            echo "Cron call failed with HTTP $http_code"
+            exit 1
+          fi
+          echo "Cron completed successfully"
